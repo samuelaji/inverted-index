@@ -14,7 +14,7 @@ public class MainApp {
         InvertedIndex invertedIndex = new InvertedIndex();
 
         try {
-            Map<String, List<String>> documents = DocumentProcessor.loadDocuments(FOLDER_DOKUMEN);
+            Map<String, List<String>> documents = PreprocessingDokumen.loadDocuments(FOLDER_DOKUMEN);
             if (documents.isEmpty()) {
                 System.out.println("Dokumen tidak ditemukan pada folder: " + FOLDER_DOKUMEN);
                 return;
@@ -28,8 +28,8 @@ public class MainApp {
         System.out.println("Sistem Pemerolehan Informasi (Inverted Index)");
         System.out.println("Jumlah Dokumen : " + invertedIndex.getDocumentCount());
         System.out.println("Jumlah Term    : " + invertedIndex.getVocabularySize());
-        System.out.println("Stopword       : " + DocumentProcessor.getStopWordCount());
-        System.out.println("Stemmer        : " + (DocumentProcessor.isStemmerReady() ? "IndonesianStemmer" : "Tidak aktif"));
+        System.out.println("Stopword       : " + PreprocessingDokumen.getStopWordCount());
+        System.out.println("Stemmer        : " + (PreprocessingDokumen.isStemmerReady() ? "IndonesianStemmer" : "Tidak aktif"));
 
         try (Scanner scanner = new Scanner(System.in)) {
             while (true) {
@@ -65,7 +65,7 @@ public class MainApp {
         System.out.print("\nKeyword: ");
         String rawQuery = scanner.nextLine();
 
-        List<String> queryTerms = DocumentProcessor.cleanAndTokenize(rawQuery);
+        List<String> queryTerms = PreprocessingDokumen.cleanAndTokenize(rawQuery);
         if (queryTerms.isEmpty()) {
             System.out.println("Tidak ada term valid pada query.");
             return;
@@ -95,7 +95,7 @@ public class MainApp {
 
     private static void cekTerm(Scanner scanner, InvertedIndex index) {
         System.out.print("\nKata: ");
-        List<String> terms = DocumentProcessor.cleanAndTokenize(scanner.nextLine());
+        List<String> terms = PreprocessingDokumen.cleanAndTokenize(scanner.nextLine());
 
         if (terms.isEmpty()) {
             System.out.println("Term tidak valid atau termasuk stopword.");

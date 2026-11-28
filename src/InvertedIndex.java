@@ -21,14 +21,14 @@ public class InvertedIndex {
         for (Map.Entry<String, List<String>> entry : documents.entrySet()) {
             String docId = entry.getKey();
             for (String term : entry.getValue()) {
-                index.computeIfAbsent(term, k -> new TreeSet<>(DocumentProcessor.NATURAL_DOC_ORDER))
+                index.computeIfAbsent(term, k -> new TreeSet<>(PreprocessingDokumen.NATURAL_DOC_ORDER))
                         .add(docId);
             }
         }
     }
 
     public Set<String> search(List<String> queryTerms, String mode) {
-        Set<String> result = new TreeSet<>(DocumentProcessor.NATURAL_DOC_ORDER);
+        Set<String> result = new TreeSet<>(PreprocessingDokumen.NATURAL_DOC_ORDER);
         if (queryTerms == null || queryTerms.isEmpty()) {
             return result;
         }

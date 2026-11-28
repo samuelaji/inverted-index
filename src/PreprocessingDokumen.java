@@ -19,7 +19,7 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-public class DocumentProcessor {
+public class PreprocessingDokumen {
 
     private static final Pattern TOKEN_PATTERN = Pattern.compile("[a-z]{2,}");
     private static final Pattern NON_DIGITS_PATTERN = Pattern.compile("\\D+");
@@ -59,7 +59,7 @@ public class DocumentProcessor {
 
     private static Set<String> loadStopWords() {
         Set<String> set = new HashSet<>();
-        try (InputStream is = DocumentProcessor.class.getResourceAsStream("/org/apache/lucene/analysis/id/stopwords.txt")) {
+        try (InputStream is = PreprocessingDokumen.class.getResourceAsStream("/org/apache/lucene/analysis/id/stopwords.txt")) {
             if (is != null) {
                 try (BufferedReader reader = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
                     String line;
