@@ -1,55 +1,94 @@
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
-import java.util.TreeSet;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
 
 public class InvertedIndex {
 
-    // HashMap sebagai dictionary
-    // TreeSet untuk menyimpan ID dokumen
-    private HashMap<String, TreeSet<Integer>> index;
+    private final Map<String, TreeSet<String>> index = new HashMap<>();
+    private int documentCount = 0;
 
-    // Constructor
-    public InvertedIndex() {
-        index = new HashMap<>();
-    }
+    public void buildIndex(Map<String, List<String>> documents) {
+        index.clear();
+        documentCount = documents.size();
 
-    // Menambahkan kata dan ID dokumen
-    public void addWord(String word, int documentId) {
-
-        word = word.toLowerCase();
-
-        // Jika kata belum ada, buat TreeSet baru
-        if (!index.containsKey(word)) {
-            index.put(word, new TreeSet<Integer>());
-        }
-
-        // Masukkan ID dokumen ke dalam TreeSet
-        index.get(word).add(documentId);
-    }
-
-    // Menampilkan seluruh Inverted Index
-    public void displayIndex() {
-
-        System.out.println("=== INVERTED INDEX ===");
-
-        for (Map.Entry<String, TreeSet<Integer>> entry
-                : index.entrySet()) {
-
-            System.out.println(
-                entry.getKey() + " : " + entry.getValue()
-            );
+        for (Map.Entry<String, List<String>> entry : documents.entrySet()) {
+            String docId = entry.getKey();
+            for (String term : entry.getValue()) {
+                index.computeIfAbsent(term, k -> new TreeSet<>(DocumentProcessor.NATURAL_DOC_ORDER))
+                        .add(docId);
+            }
         }
     }
 
-    // Mengambil daftar dokumen berdasarkan kata
-    public TreeSet<Integer> searchWord(String word) {
-
-        word = word.toLowerCase();
-
-        if (index.containsKey(word)) {
-            return new TreeSet<>(index.get(word));
+    public Set<String> search(List<String> queryTerms, String mode) {
+        Set<String> result = new TreeSet<>(DocumentProcessor.NATURAL_DOC_ORDER);
+        if (queryTerms == null || queryTerms.isEmpty()) {
+            return result;
         }
 
-        return new TreeSet<Integer>();
+        Set<String> uniqueTerms = new LinkedHashSet<>(queryTerms);
+        boolean isAndMode = !"OR".equalsIgnoreCase(mode);
+
+        if (isAndMode) {
+            List<TreeSet<String>> postings = new ArrayList<>(uniqueTerms.size());
+            for (String term : uniqueTerms) {
+                TreeSet<String> posting = index.get(term);
+                if (posting == null || posting.isEmpty()) {
+                    return result;
+                }
+                postings.add(posting);
+            }
+
+            postings.sort(Comparator.comparingInt(Set::size));
+
+            result.addAll(postings.get(0));
+            for (int i = 1; i < postings.size(); i++) {
+                result.retainAll(postings.get(i));
+                if (result.isEmpty()) {
+                    break;
+                }
+            }
+        } else {
+            for (String term : uniqueTerms) {
+                TreeSet<String> posting = index.get(term);
+                if (posting != null) {
+                    result.addAll(posting);
+                }
+            }
+        }
+
+        return result;
+    }
+
+    public Set<String> getPostingList(String term) {
+        TreeSet<String> posting = index.get(term);
+        return (posting == null) ? Collections.emptySet() : Collections.unmodifiableSet(posting);
+    }
+
+    public int getVocabularySize() {
+        return index.size();
+    }
+
+    public int getDocumentCount() {
+        return documentCount;
+    }
+
+    public Map<String, Set<String>> getSortedSample(int limit) {
+        Map<String, Set<String>> sample = new TreeMap<>();
+        int count = 0;
+        for (String term : new TreeSet<>(index.keySet())) {
+            sample.put(term, Collections.unmodifiableSet(index.get(term)));
+            if (++count >= limit) {
+                break;
+            }
+        }
+        return sample;
     }
 }
