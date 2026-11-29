@@ -27,6 +27,57 @@ public class InvertedIndex {
         }
     }
 
+    public Set<String> searchSingleKeyword(String term) {
+        Set<String> result = new TreeSet<>(PreprocessingDokumen.NATURAL_DOC_ORDER);
+        if (term == null || term.isEmpty()) {
+            return result;
+        }
+        TreeSet<String> posting = index.get(term);
+        if (posting != null) {
+            result.addAll(posting);
+        }
+        return result;
+    }
+
+    public Set<String> searchMultipleKeywords(List<String> queryTerms, String mode) {
+        Set<String> result = new TreeSet<>(PreprocessingDokumen.NATURAL_DOC_ORDER);
+        if (queryTerms == null || queryTerms.isEmpty()) {
+            return result;
+        }
+
+        Set<String> uniqueTerms = new LinkedHashSet<>(queryTerms);
+        boolean isAndMode = !"OR".equalsIgnoreCase(mode);
+
+        if (isAndMode) {
+            List<TreeSet<String>> postings = new ArrayList<>(uniqueTerms.size());
+            for (String term : uniqueTerms) {
+                TreeSet<String> posting = index.get(term);
+                if (posting == null || posting.isEmpty()) {
+                    return result; 
+                }
+                postings.add(posting);
+            }
+            postings.sort(Comparator.comparingInt(Set::size));
+
+            result.addAll(postings.get(0));
+            for (int i = 1; i < postings.size(); i++) {
+                result.retainAll(postings.get(i)); 
+                if (result.isEmpty()) {
+                    break;
+                }
+            }
+        } else {
+            for (String term : uniqueTerms) {
+                TreeSet<String> posting = index.get(term);
+                if (posting != null) {
+                    result.addAll(posting);
+                }
+            }
+        }
+
+        return result;
+    }
+
     public Set<String> search(List<String> queryTerms, String mode) {
         Set<String> result = new TreeSet<>(PreprocessingDokumen.NATURAL_DOC_ORDER);
         if (queryTerms == null || queryTerms.isEmpty()) {

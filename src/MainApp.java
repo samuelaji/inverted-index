@@ -75,13 +75,13 @@ public class MainApp {
         System.out.println("Term: " + uniqueTerms);
 
         if (uniqueTerms.size() == 1) {
-            Set<String> hasil = index.search(uniqueTerms, "AND");
-            tampilkanHasil("Hasil", hasil);
+            Set<String> hasil = index.searchSingleKeyword(uniqueTerms.get(0));
+            tampilkanHasil("Hasil (1 Keyword)", hasil);
         } else {
-            Set<String> hasilAnd = index.search(uniqueTerms, "AND");
-            Set<String> hasilOr = index.search(uniqueTerms, "OR");
-            tampilkanHasil("AND", hasilAnd);
-            tampilkanHasil("OR", hasilOr);
+            Set<String> hasilAnd = index.searchMultipleKeywords(uniqueTerms, "AND");
+            Set<String> hasilOr = index.searchMultipleKeywords(uniqueTerms, "OR");
+            tampilkanHasil("Hasil AND (>1 Keyword)", hasilAnd);
+            tampilkanHasil("Hasil OR (>1 Keyword)", hasilOr);
         }
     }
 
