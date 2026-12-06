@@ -1,4 +1,3 @@
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -8,80 +7,57 @@ import java.util.Set;
 
 public class MainApp {
 
-    private static final String FOLDER_DOKUMEN = "dokumen";
-
-    public static void main(String[] args) {
+    public static void main(String[] args) throws Exception {
         InvertedIndex invertedIndex = new InvertedIndex();
-
-        try {
-            Map<String, List<String>> documents = PreprocessingDokumen.loadDocuments(FOLDER_DOKUMEN);
-            if (documents.isEmpty()) {
-                System.out.println("Dokumen tidak ditemukan pada folder: " + FOLDER_DOKUMEN);
-                return;
-            }
-            invertedIndex.buildIndex(documents);
-        } catch (IOException e) {
-            System.err.println("Gagal memuat dokumen: " + e.getMessage());
-            return;
-        }
+        Map<String, List<String>> semuaDokumen = PreprocessingDokumen.muatSemuaDokumen("dokumen");
+        invertedIndex.bangunIndex(semuaDokumen);
 
         System.out.println("Sistem Pemerolehan Informasi (Inverted Index)");
-        System.out.println("Jumlah Dokumen : " + invertedIndex.getDocumentCount());
-        System.out.println("Jumlah Term    : " + invertedIndex.getVocabularySize());
-        System.out.println("Stopword       : " + PreprocessingDokumen.getStopWordCount());
-        System.out.println("Stemmer        : " + (PreprocessingDokumen.isStemmerReady() ? "IndonesianStemmer" : "Tidak aktif"));
+        System.out.println("Jumlah Dokumen : " + semuaDokumen.size());
+        System.out.println("Jumlah Term    : " + invertedIndex.getJumlahTerm());
 
-        try (Scanner scanner = new Scanner(System.in)) {
-            while (true) {
-                System.out.println("\nMenu");
-                System.out.println("1. Pencarian Dokumen");
-                System.out.println("2. Cek Posting List");
-                System.out.println("3. Sampel Inverted Index");
-                System.out.println("0. Keluar");
-                System.out.print("Pilih: ");
+        Scanner scanner = new Scanner(System.in);
+        while (true) {
+            System.out.println("\nMenu");
+            System.out.println("1. Pencarian Dokumen");
+            System.out.println("2. Cek Posting List");
+            System.out.println("3. Tampilkan Isi Inverted Index");
+            System.out.println("0. Keluar");
+            System.out.print("Pilih: ");
 
-                String pilihan = scanner.nextLine().trim();
-                switch (pilihan) {
-                    case "1":
-                        jalankanPencarian(scanner, invertedIndex);
-                        break;
-                    case "2":
-                        cekTerm(scanner, invertedIndex);
-                        break;
-                    case "3":
-                        tampilkanSampel(invertedIndex);
-                        break;
-                    case "0":
-                        System.out.println("Selesai.");
-                        return;
-                    default:
-                        System.out.println("Menu tidak valid.");
-                }
+            String pilihan = scanner.nextLine().trim();
+            if (pilihan.equals("1")) {
+                jalankanPencarian(scanner, invertedIndex);
+            } else if (pilihan.equals("2")) {
+                cekTerm(scanner, invertedIndex);
+            } else if (pilihan.equals("3")) {
+                tampilkanSampel(invertedIndex);
+            } else if (pilihan.equals("0")) {
+                System.out.println("Selesai.");
+                break;
+            } else {
+                System.out.println("Menu tidak valid.");
             }
         }
     }
 
-    private static void jalankanPencarian(Scanner scanner, InvertedIndex index) {
+    private static void jalankanPencarian(Scanner scanner, InvertedIndex index) throws Exception {
         System.out.print("\nKeyword: ");
-        String rawQuery = scanner.nextLine();
+        List<String> kataQuery = PreprocessingDokumen.bersihkanDanTokenisasi(scanner.nextLine());
 
-        List<String> queryTerms = PreprocessingDokumen.cleanAndTokenize(rawQuery);
-        if (queryTerms.isEmpty()) {
+        if (kataQuery.isEmpty()) {
             System.out.println("Tidak ada term valid pada query.");
             return;
         }
 
-        List<String> uniqueTerms = new ArrayList<>(new LinkedHashSet<>(queryTerms));
-        System.out.println("Term: " + uniqueTerms);
+        List<String> kataUnik = new ArrayList<>(new LinkedHashSet<>(kataQuery));
+        System.out.println("Term: " + kataUnik);
 
-        if (uniqueTerms.size() == 1) {
-            Set<String> hasil = index.search(uniqueTerms, "AND");
-            tampilkanHasil("Hasil", hasil);
+        if (kataUnik.size() == 1) {
+            tampilkanHasil("Hasil", index.cariDokumen(kataUnik, "AND"));
         } else {
-            Set<String> hasilAnd = index.search(uniqueTerms, "AND");
-            Set<String> hasilOr = index.search(uniqueTerms, "OR");
-            tampilkanHasil("AND", hasilAnd);
-            tampilkanHasil("OR", hasilOr);
+            tampilkanHasil("AND", index.cariDokumen(kataUnik, "AND"));
+            tampilkanHasil("OR", index.cariDokumen(kataUnik, "OR"));
         }
     }
 
@@ -93,16 +69,16 @@ public class MainApp {
         }
     }
 
-    private static void cekTerm(Scanner scanner, InvertedIndex index) {
+    private static void cekTerm(Scanner scanner, InvertedIndex index) throws Exception {
         System.out.print("\nKata: ");
-        List<String> terms = PreprocessingDokumen.cleanAndTokenize(scanner.nextLine());
+        List<String> daftarTerm = PreprocessingDokumen.bersihkanDanTokenisasi(scanner.nextLine());
 
-        if (terms.isEmpty()) {
+        if (daftarTerm.isEmpty()) {
             System.out.println("Term tidak valid atau termasuk stopword.");
             return;
         }
 
-        for (String term : new LinkedHashSet<>(terms)) {
+        for (String term : new LinkedHashSet<>(daftarTerm)) {
             Set<String> posting = index.getPostingList(term);
             System.out.println("Term: " + term);
             if (posting.isEmpty()) {
@@ -114,9 +90,9 @@ public class MainApp {
     }
 
     private static void tampilkanSampel(InvertedIndex index) {
-        System.out.println("\nSampel Inverted Index (15 term):");
-        for (Map.Entry<String, Set<String>> entry : index.getSortedSample(15).entrySet()) {
-            System.out.printf("%-16s : %s%n", entry.getKey(), entry.getValue());
+        System.out.println("\nIsi Inverted Index:");
+        for (Map.Entry<String, Set<String>> entri : index.getSampelIndex(15).entrySet()) {
+            System.out.printf("%-16s : %s%n", entri.getKey(), entri.getValue());
         }
     }
 }

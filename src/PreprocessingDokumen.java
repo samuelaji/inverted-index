@@ -8,11 +8,8 @@ import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -21,121 +18,75 @@ import java.util.regex.Pattern;
 
 public class PreprocessingDokumen {
 
-    private static final Pattern TOKEN_PATTERN = Pattern.compile("[a-z]{2,}");
-    private static final Pattern NON_DIGITS_PATTERN = Pattern.compile("\\D+");
-
-    public static final Comparator<String> NATURAL_DOC_ORDER = (a, b) -> {
-        int numA = extractNumber(a);
-        int numB = extractNumber(b);
-        return (numA != numB) ? Integer.compare(numA, numB) : a.compareTo(b);
-    };
-
-    private static final Set<String> STOP_WORDS = loadStopWords();
-    private static final Object STEMMER_INSTANCE;
-    private static final Method STEM_METHOD;
+    private static final Pattern POLA_KATA = Pattern.compile("[a-z]{2,}");
+    private static final Set<String> DAFTAR_STOPWORD = muatDaftarStopword();
+    private static final Object OBJEK_STEMMER;
+    private static final Method METHOD_STEM;
 
     static {
-        Object instance = null;
-        Method method = null;
+        Object objek = null;
+        Method methodStem = null;
         try {
-            Class<?> clazz = Class.forName("org.apache.lucene.analysis.id.IndonesianStemmer");
-            Constructor<?> ctor = clazz.getDeclaredConstructor();
-            ctor.setAccessible(true);
-            instance = ctor.newInstance();
-            method = clazz.getDeclaredMethod("stem", char[].class, int.class, boolean.class);
-            method.setAccessible(true);
+            Class<?> kelasStemmer = Class.forName("org.apache.lucene.analysis.id.IndonesianStemmer");
+            Constructor<?> konstruktor = kelasStemmer.getDeclaredConstructor();
+            konstruktor.setAccessible(true);
+            objek = konstruktor.newInstance();
+
+            methodStem = kelasStemmer.getDeclaredMethod("stem", char[].class, int.class, boolean.class);
+            methodStem.setAccessible(true);
         } catch (Exception e) {
-            System.err.println("Peringatan: IndonesianStemmer gagal dimuat. "
-                    + "Pastikan lucene-analyzers-common-8.11.2.jar sudah ditambahkan sebagai Library.");
+            e.printStackTrace();
         }
-        STEMMER_INSTANCE = instance;
-        STEM_METHOD = method;
+        OBJEK_STEMMER = objek;
+        METHOD_STEM = methodStem;
     }
 
-    private static int extractNumber(String filename) {
-        String digits = NON_DIGITS_PATTERN.matcher(filename).replaceAll("");
-        return digits.isEmpty() ? Integer.MAX_VALUE : Integer.parseInt(digits);
-    }
-
-    private static Set<String> loadStopWords() {
-        Set<String> set = new HashSet<>();
-        try (InputStream is = PreprocessingDokumen.class.getResourceAsStream("/org/apache/lucene/analysis/id/stopwords.txt")) {
-            if (is != null) {
-                try (BufferedReader reader = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
-                    String line;
-                    while ((line = reader.readLine()) != null) {
-                        line = line.trim();
-                        if (!line.isEmpty() && !line.startsWith("#")) {
-                            set.add(line);
-                        }
-                    }
+    private static Set<String> muatDaftarStopword() {
+        Set<String> kumpulanStopword = new HashSet<>();
+        try {
+            InputStream aliranData = PreprocessingDokumen.class.getResourceAsStream("/org/apache/lucene/analysis/id/stopwords.txt");
+            BufferedReader pembaca = new BufferedReader(new InputStreamReader(aliranData, StandardCharsets.UTF_8));
+            String baris;
+            while ((baris = pembaca.readLine()) != null) {
+                baris = baris.trim();
+                if (!baris.isEmpty() && !baris.startsWith("#")) {
+                    kumpulanStopword.add(baris);
                 }
             }
+            pembaca.close();
         } catch (IOException e) {
-            System.err.println("Gagal memuat stopwords: " + e.getMessage());
+            e.printStackTrace();
         }
-        return Collections.unmodifiableSet(set);
+        return kumpulanStopword;
     }
 
-    private static String stem(String word) {
-        if (STEMMER_INSTANCE == null || STEM_METHOD == null) {
-            return word;
-        }
-        try {
-            char[] chars = word.toCharArray();
-            int newLength = (int) STEM_METHOD.invoke(STEMMER_INSTANCE, chars, chars.length, true);
-            return new String(chars, 0, newLength);
-        } catch (Exception e) {
-            return word;
-        }
+    private static String ubahKeKataDasar(String kata) throws Exception {
+        char[] huruf = kata.toCharArray();
+        int panjangBaru = (int) METHOD_STEM.invoke(OBJEK_STEMMER, huruf, huruf.length, true);
+        return new String(huruf, 0, panjangBaru);
     }
 
-    public static List<String> cleanAndTokenize(String text) {
-        List<String> tokens = new ArrayList<>();
-        if (text == null || text.isEmpty()) {
-            return tokens;
-        }
+    public static List<String> bersihkanDanTokenisasi(String teks) throws Exception {
+        List<String> daftarKata = new ArrayList<>();
+        Matcher pencocok = POLA_KATA.matcher(teks.toLowerCase());
 
-        Matcher matcher = TOKEN_PATTERN.matcher(text.toLowerCase());
-        while (matcher.find()) {
-            String word = matcher.group();
-            if (!STOP_WORDS.contains(word)) {
-                String stemmed = stem(word);
-                if (!stemmed.isEmpty()) {
-                    tokens.add(stemmed);
-                }
+        while (pencocok.find()) {
+            String kata = pencocok.group();
+            if (!DAFTAR_STOPWORD.contains(kata)) {
+                daftarKata.add(ubahKeKataDasar(kata));
             }
         }
-        return tokens;
+        return daftarKata;
     }
 
-    public static Map<String, List<String>> loadDocuments(String folderPath) throws IOException {
-        File folder = new File(folderPath);
-        if (!folder.exists() || !folder.isDirectory()) {
-            throw new IOException("Folder tidak ditemukan: " + folder.getAbsolutePath());
+    public static Map<String, List<String>> muatSemuaDokumen(String pathFolder) throws Exception {
+        Map<String, List<String>> semuaDokumen = new HashMap<>();
+        File folder = new File(pathFolder);
+
+        for (File file : folder.listFiles()) {
+            String isiTeks = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+            semuaDokumen.put(file.getName(), bersihkanDanTokenisasi(isiTeks));
         }
-
-        File[] files = folder.listFiles((dir, name) -> name.toLowerCase().endsWith(".txt"));
-        if (files == null || files.length == 0) {
-            return Collections.emptyMap();
-        }
-
-        Arrays.sort(files, (f1, f2) -> NATURAL_DOC_ORDER.compare(f1.getName(), f2.getName()));
-
-        Map<String, List<String>> documents = new LinkedHashMap<>(files.length);
-        for (File file : files) {
-            byte[] bytes = Files.readAllBytes(file.toPath());
-            String content = new String(bytes, StandardCharsets.UTF_8);
-            documents.put(file.getName(), cleanAndTokenize(content));
-        }
-        return documents;
-    }
-
-    public static int getStopWordCount() {
-        return STOP_WORDS.size();
-    }
-
-    public static boolean isStemmerReady() {
-        return STEMMER_INSTANCE != null && STEM_METHOD != null;
+        return semuaDokumen;
     }
 }
